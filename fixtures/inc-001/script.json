@@ -1,0 +1,109 @@
+[
+  [
+    {
+      "tool": "get_alert",
+      "input": {}
+    }
+  ],
+  [
+    {
+      "tool": "query_metrics",
+      "input": {}
+    },
+    {
+      "tool": "list_changes",
+      "input": {}
+    }
+  ],
+  [
+    {
+      "tool": "query_metrics",
+      "input": {
+        "metric": "checkout_5xx_rate"
+      }
+    },
+    {
+      "tool": "query_logs",
+      "input": {
+        "service": "checkout-service",
+        "level": "ERROR"
+      }
+    }
+  ],
+  [
+    {
+      "tool": "scratchpad",
+      "input": {
+        "kind": "hypothesis",
+        "text": "v2.31.0 TaxClient change causes 500s (E3, E5)"
+      }
+    },
+    {
+      "tool": "query_metrics",
+      "input": {
+        "metric": "db_cpu_percent"
+      }
+    }
+  ],
+  [
+    {
+      "tool": "scratchpad",
+      "input": {
+        "kind": "ruled_out",
+        "text": "database saturation: db CPU flat at ~32% (E6)"
+      }
+    },
+    {
+      "tool": "search_runbooks",
+      "input": {
+        "query": "deploy 5xx"
+      }
+    }
+  ],
+  [
+    {
+      "tool": "submit_report",
+      "input": {
+        "outcome": "concluded",
+        "root_cause": "checkout-service v2.31.0 introduced a NullReferenceException in TaxClient.Calculate, causing 500s on /checkout",
+        "confidence": "high",
+        "summary": "Errors began one minute after v2.31.0 rolled out; DB is healthy.",
+        "timeline": [
+          "14:02 v2.31.0 deployed",
+          "14:03 first NullReferenceException",
+          "14:05 alert fires"
+        ],
+        "findings": [
+          {
+            "claim": "Alert: 5xx > 5% starting 14:05",
+            "evidence": [
+              "E1"
+            ]
+          },
+          {
+            "claim": "v2.31.0 deployed at 14:02, three minutes before alert",
+            "evidence": [
+              "E3"
+            ]
+          },
+          {
+            "claim": "Errors are NullReferenceException in TaxClient.Calculate",
+            "evidence": [
+              "E5"
+            ]
+          },
+          {
+            "claim": "DB CPU stayed flat, ruling out DB saturation",
+            "evidence": [
+              "E6"
+            ]
+          }
+        ],
+        "next_steps": [
+          "Roll back checkout-service to previous version (requires human approval)",
+          "Fix null handling in TaxClient"
+        ]
+      }
+    }
+  ]
+]

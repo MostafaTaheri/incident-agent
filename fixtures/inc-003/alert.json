@@ -1,0 +1,7 @@
+{
+  "id": "inc-003",
+  "service": "search-service",
+  "symptom": "error rate 8% and timeouts",
+  "started_at": "2026-11-22T09:32:00Z",
+  "severity": "SEV3"
+}

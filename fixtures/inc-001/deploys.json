@@ -1,0 +1,17 @@
+[
+  {
+    "ts": "2026-11-20T13:10:00Z",
+    "service": "payments-api",
+    "type": "deploy",
+    "version": "v1.9.2",
+    "author": "ana"
+  },
+  {
+    "ts": "2026-11-20T14:02:00Z",
+    "service": "checkout-service",
+    "type": "deploy",
+    "version": "v2.31.0",
+    "author": "omar",
+    "note": "adds TaxClient for regional tax calculation"
+  }
+]

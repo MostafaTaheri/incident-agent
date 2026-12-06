@@ -1,0 +1,7 @@
+{
+  "id": "inc-001",
+  "service": "checkout-service",
+  "symptom": "5xx rate above 5% for 5 minutes",
+  "started_at": "2026-11-20T14:05:00Z",
+  "severity": "SEV2"
+}

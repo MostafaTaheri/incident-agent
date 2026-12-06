@@ -1,0 +1,86 @@
+[
+  [
+    {
+      "tool": "get_alert",
+      "input": {}
+    }
+  ],
+  [
+    {
+      "tool": "list_changes",
+      "input": {
+        "service": "search-service"
+      }
+    },
+    {
+      "tool": "query_metrics",
+      "input": {
+        "metric": "search_error_rate"
+      }
+    }
+  ],
+  [
+    {
+      "tool": "query_logs",
+      "input": {
+        "service": "search-service",
+        "level": "ERROR"
+      }
+    },
+    {
+      "tool": "query_metrics",
+      "input": {
+        "metric": "search_memory_mb"
+      }
+    }
+  ],
+  [
+    {
+      "tool": "scratchpad",
+      "input": {
+        "kind": "hypothesis",
+        "text": "new_ranker flag 100% rollout causes timeouts and OOM (E2, E4)"
+      }
+    }
+  ],
+  [
+    {
+      "tool": "submit_report",
+      "input": {
+        "outcome": "concluded",
+        "root_cause": "Flipping the new_ranker feature flag to 100% caused timeouts and memory exhaustion in search-service",
+        "confidence": "medium",
+        "summary": "Errors began two minutes after the flag change; memory climbed to 4GB.",
+        "timeline": [
+          "09:30 new_ranker 0%->100%",
+          "09:32 timeouts begin",
+          "09:34 OOM restarts"
+        ],
+        "findings": [
+          {
+            "claim": "new_ranker flag set to 100% at 09:30",
+            "evidence": [
+              "E2"
+            ]
+          },
+          {
+            "claim": "Errors are timeouts and OOM tagged ranker=new_ranker",
+            "evidence": [
+              "E4"
+            ]
+          },
+          {
+            "claim": "Memory rose from 900MB to 4GB",
+            "evidence": [
+              "E5"
+            ]
+          }
+        ],
+        "next_steps": [
+          "Set new_ranker back to 0% (human approval)",
+          "Load-test the ranker before rollout"
+        ]
+      }
+    }
+  ]
+]

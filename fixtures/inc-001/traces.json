@@ -1,0 +1,26 @@
+{
+  "dependencies": {
+    "checkout-service": [
+      "tax-client",
+      "payments-api"
+    ],
+    "payments-api": [
+      "db"
+    ]
+  },
+  "spans": [
+    {
+      "service": "checkout-service",
+      "op": "TaxClient.Calculate",
+      "status": "error",
+      "duration_ms": 12,
+      "error": "NullReferenceException"
+    },
+    {
+      "service": "payments-api",
+      "op": "charge",
+      "status": "ok",
+      "duration_ms": 85
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{"ts": "2026-11-22T09:29:00Z", "level": "INFO", "service": "search-service", "message": "query ok took=120ms"}
+{"ts": "2026-11-22T09:30:00Z", "level": "INFO", "service": "flag-service", "message": "flag new_ranker set to 100% by mia"}
+{"ts": "2026-11-22T09:31:00Z", "level": "WARN", "service": "search-service", "message": "ranker=new_ranker model load took 2900ms (cold cache)"}
+{"ts": "2026-11-22T09:32:00Z", "level": "ERROR", "service": "search-service", "message": "request timeout after 3000ms ranker=new_ranker"}
+{"ts": "2026-11-22T09:33:00Z", "level": "ERROR", "service": "search-service", "message": "request timeout after 3000ms ranker=new_ranker"}
+{"ts": "2026-11-22T09:34:00Z", "level": "ERROR", "service": "search-service", "message": "OutOfMemory in ranker=new_ranker worker restarting"}
+{"ts": "2026-11-22T09:35:00Z", "level": "INFO", "service": "search-service", "message": "query ok took=130ms ranker=legacy"}

@@ -1,0 +1,9 @@
+[
+  {
+    "ts": "2026-11-21T01:50:00Z",
+    "service": "scheduler",
+    "type": "config",
+    "change": "enabled reporting-batch nightly job at 02:00",
+    "author": "lee"
+  }
+]

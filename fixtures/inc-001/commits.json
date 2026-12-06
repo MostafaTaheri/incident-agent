@@ -1,0 +1,20 @@
+[
+  {
+    "service": "checkout-service",
+    "sha": "a1b2c3d",
+    "author": "omar",
+    "files": [
+      "TaxClient.cs"
+    ],
+    "message": "add regional tax calculation (region may be null)"
+  },
+  {
+    "service": "payments-api",
+    "sha": "f00ba12",
+    "author": "ana",
+    "files": [
+      "Charge.cs"
+    ],
+    "message": "bump retry timeout"
+  }
+]

@@ -1,0 +1,23 @@
+[
+  {
+    "incident": "inc-001",
+    "expectedKeywords": [
+      "v2.31.0",
+      "TaxClient"
+    ]
+  },
+  {
+    "incident": "inc-002",
+    "expectedKeywords": [
+      "reporting-batch",
+      "connection pool"
+    ]
+  },
+  {
+    "incident": "inc-003",
+    "expectedKeywords": [
+      "new_ranker",
+      "flag"
+    ]
+  }
+]

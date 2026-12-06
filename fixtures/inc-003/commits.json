@@ -1,0 +1,11 @@
+[
+  {
+    "service": "search-service",
+    "sha": "c0ffee1",
+    "author": "sam",
+    "files": [
+      "ranker/NewRanker.cs"
+    ],
+    "message": "new_ranker loads full model per worker"
+  }
+]
