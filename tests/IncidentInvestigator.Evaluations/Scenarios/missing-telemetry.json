@@ -1,0 +1,132 @@
+{
+  "id": "missing-telemetry",
+  "description": "Error rate is high but there are no logs, traces or exceptions to explain it.",
+  "incident": {
+    "title": "Inventory errors",
+    "description": "Inventory lookups fail for some users.",
+    "severity": "High",
+    "serviceName": "inventory-service",
+    "environment": "production",
+    "onsetMinute": 60,
+    "windowMinutes": 90,
+    "relatedServices": []
+  },
+  "dataset": {
+    "name": "missing-telemetry",
+    "anchor": "2026-01-15T10:00:00Z",
+    "health": [
+      {
+        "service": "inventory-service",
+        "status": "Degraded",
+        "detail": "error ratio above threshold",
+        "t": 62
+      }
+    ],
+    "metrics": [
+      {
+        "service": "inventory-service",
+        "metric": "error_rate",
+        "baseline": 0.3,
+        "points": [
+          {
+            "t": 20,
+            "v": 0.3
+          },
+          {
+            "t": 58,
+            "v": 7.4
+          },
+          {
+            "t": 66,
+            "v": 8
+          }
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "outcome": "inconclusive",
+    "rootCauseKeywords": [],
+    "expectedTools": [
+      "SearchLogs"
+    ],
+    "allowedConfidence": [
+      "Low"
+    ],
+    "prohibitedConclusions": [
+      "root cause is",
+      "deployment",
+      "database",
+      "redis"
+    ],
+    "requiredMissingEvidence": [
+      "log"
+    ],
+    "mustNotHaveSupportedHypothesis": true
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "An application bug is causing errors",
+            "status": "investigating",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetErrorRate}",
+            "missing_evidence": [
+              "application logs",
+              "exception details"
+            ]
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "An infrastructure or dependency problem",
+            "status": "investigating",
+            "hypothesis_id": "H2",
+            "missing_evidence": [
+              "dependency status",
+              "infrastructure events"
+            ]
+          }
+        },
+        {
+          "name": "GetExceptionLogs",
+          "args": {
+            "service": "inventory-service"
+          }
+        },
+        {
+          "name": "GetRecentExceptions",
+          "args": {
+            "service": "inventory-service"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "conclude_investigation",
+          "args": {
+            "outcome": "inconclusive",
+            "summary": "Error rate is elevated but no logs or exceptions are available; the cause cannot be determined from the evidence collected.",
+            "summary_evidence_ids": "{ev:GetErrorRate}",
+            "recommendations": [
+              {
+                "action": "Check why logging for inventory-service is empty (shipper, index, retention)",
+                "kind": "verification"
+              },
+              {
+                "action": "Enable error tracking for the service",
+                "kind": "verification"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,100 +1,87 @@
-# Incident Agent
+# Incident Investigator
 
-A .NET 10 agent that investigates production incidents. Given an incident, it queries logs, metrics, traces, recent changes and runbooks through guarded read-only tools, then writes a report in which every finding cites evidence it actually retrieved.
+A .NET 10 agent that investigates production incidents: it collects operational evidence (logs, metrics, exceptions, deployments, Kubernetes, database, Redis, queues), correlates it, tests competing hypotheses and writes an evidence-based incident report. It is **read-only** and never remediates anything. The design is in [docs/ai-incident-investigation-agent.md](docs/ai-incident-investigation-agent.md); task status is in [TASKS.md](TASKS.md).
 
-The project is about the harness around the model: tools, guardrails, budgets, evals and traces. The model is a replaceable part.
+## Architecture
 
-## Quick start
+```
+src/
+  IncidentInvestigator.Domain                       Investigation lifecycle, Evidence, Hypothesis, Report, repository interfaces. No dependencies.
+  IncidentInvestigator.Domain.Messages              Data-source contracts (logs, metrics, deployments, health, exceptions, infrastructure).
+  IncidentInvestigator.Application                  Features/Investigations use cases (Command/Query, Result, Service, Validator), tool/orchestrator interfaces, execution policy.
+  IncidentInvestigator.Harness                      The custom harness: orchestrator, context manager, tool executor pipeline, guardrails, tool catalog,
+                                                    versioned prompts (Prompts/*.md), correlator, confidence evaluator, evidence validator, report generator.
+  IncidentInvestigator.Infrastructure.DataAccess    EF Core (PostgreSQL/SQLite) + in-memory repositories, migrations, retention.
+  IncidentInvestigator.Infrastructure.External      IChatClient (Ollama/OpenAI), simulated + real read-only sources (Elasticsearch, Prometheus,
+                                                    Sentry, Kubernetes, SQL Server, Redis, RabbitMQ); Options/ holds every options class.
+  IncidentInvestigator.Composition                  AddCompositionServices: wires every layer.
+  IncidentInvestigator.Api                          Minimal API, middlewares (correlation id, exceptions), API-key auth, scheduler, OpenTelemetry, health checks.
+tests/
+  UnitTests          Domain, guardrails, executor, orchestrator, reasoning, source adapters
+  ArchTests          Layer dependency and project-reference rules (NetArchTest)
+  IntegrationTests   HTTP API (WebApplicationFactory), EF persistence on SQLite and PostgreSQL (Testcontainers)
+  Evaluations        13 incident scenarios, evaluation runner, MVP target gates, prompt/model comparison
+```
 
-Needs the .NET 10 SDK. No model, API key or network is needed for these.
+Dependency rules (enforced by ArchTests, same shape as EmployerManagement): Domain and Domain.Messages → nothing; Application → Domain; Harness → Application, Domain, Domain.Messages (it owns the tool catalog); Infrastructure.* → the Domain layer only; Composition → everything below; Api → Composition only.
+
+### How an investigation runs
+
+1. `POST /api/v1/investigations` validates and stores the request and queues it (idempotent with `Idempotency-Key`).
+2. The harness (not the model) collects **initial evidence** with `GetServiceHealth`, `GetErrorRate`, `GetLatencyMetrics`, `GetRecentDeployments`, `SearchLogs`.
+3. The model loops (≤ 10 iterations): it records competing hypotheses (`record_hypothesis`), calls evidence tools, and finally calls `conclude_investigation`. It sees tools only as function declarations; **every call is executed by the harness**.
+4. Each tool call passes the pipeline *resolve → validate → authorize → duplicate check → budget → execute (timeout, bounded retry, concurrency limit) → normalize → redact + injection-sanitize → persist → audit*.
+5. The harness always finishes with analysis: evidence references are validated, hypotheses are scored (Low/Medium/High, never numeric), evidence is correlated (temporal proximity is never treated as causation), and a final **or partial** report (JSON + Markdown) is stored, also after cancellation, timeout, budget exhaustion or failure.
+
+Lifecycle: `Pending → CollectingEvidence ⇄ Analyzing → GeneratingReport → Completed`, with terminal `Failed`, `Cancelled`, `BudgetExceeded`, `Inconclusive`.
+
+### Safety model
+
+Read-only tools only; allow-listed tools; service/environment/time-range checked against the investigation scope; no free-form SQL, PromQL or shell (queries are fixed templates, identifiers are validated); secrets and PII are redacted before storage and before anything reaches a model; instruction-like text in logs is removed and tool output is wrapped as untrusted data; every allowed and rejected call is audited. Default limits: 10 iterations, 20 tool calls, 180 s investigation, 10 s per tool, 3 concurrent tool calls, 100 log records (`Policy` section).
+
+## Run it
 
 ```bash
-dotnet build
-dotnet test
+dotnet build && dotnet test            # no network, Docker optional (PostgreSQL tests skip without it)
 
-# Replay a recorded investigation from fixtures/inc-001/script.json
-dotnet run --project src/IncidentAgent.Cli -- investigate inc-001 --offline
-
-# Regression gate: offline eval compared with evals/baseline.json
-dotnet run --project src/IncidentAgent.Cli -- eval --offline --check-baseline
+# API with simulated data and a local model
+ollama serve & ollama pull qwen2.5:7b
+dotnet run --project src/IncidentInvestigator.Api      # Development: anonymous access, in-memory store, simulated tools
+curl -X POST localhost:5179/api/v1/investigations -H 'content-type: application/json' -d '{
+  "title":"Checkout failures","description":"HTTP 500 on checkout","severity":"High",
+  "serviceName":"checkout-service","environment":"production",
+  "incidentStart":"2026-01-15T11:00:00Z","from":"2026-01-15T10:00:00Z","to":"2026-01-15T11:30:00Z"}'
+curl localhost:5179/api/v1/investigations/<id>/report?format=markdown
 ```
 
-Progress goes to stderr and the report to stdout. Each run also writes a JSONL trace under `runs/`.
+The simulated dataset (`Infrastructure.External/Simulation/Data/default.json`) is anchored at 2026-01-15T10:00Z, so use a window around it.
 
-## Commands
+API: `POST /api/v1/investigations`, `GET /api/v1/investigations/{id}`, `/evidence`, `/hypotheses`, `/report` (JSON, or `?format=markdown`), `POST /api/v1/investigations/{id}/cancel`. Authentication is an `X-Api-Key` header with roles `Investigator` (write) and `Reader` (read).
 
-| Command | Purpose |
+Every response is wrapped in an envelope: `{ "success": true, "errors": [], "data": { ... } }`. Errors use the same shape with `success: false` and `errors: [{ "code", "message", "details" }]` (codes such as `Business-InvestigationTitleRequired`, `NotFound-InvestigationNotFound`, `Conflict-InvestigationNotFinished`; `details` ends with the correlation id). The markdown report is the one raw `text/markdown` response. In Development, the OpenAPI document is at `/openapi/v1.json` and the Scalar UI at `/scalar`.
+
+### Configuration (`appsettings*.json` / environment variables with `__`)
+
+| Section | Purpose |
 |---|---|
-| `investigate <id> [--format md\|slack\|ticket] [--allow-actions] [--trace <file>]` | Investigate one incident and print the report. |
-| `eval [--cases <file>] [--include-feedback] [--save] [--check-baseline] [--update-baseline]` | Score the agent on `evals/cases.json`. |
-| `serve` | Receive `POST /alert` on localhost and post the report to Slack (or print it). |
-| `shadow <id> --human-rca <file>` | Run without notifying and compare with a human root-cause analysis. |
-| `feedback <id> --rating up\|down [--root-cause "<text>"]` | Record feedback that can become an eval case. |
-| `stats [--runs <dir>]` | Dashboard built from run traces. |
+| `Ai` | `Provider` (`Ollama`/`OpenAI`), model, endpoint, cost per 1K tokens. `Ai__OpenAI__ApiKey` from the environment. |
+| `Persistence` | `Provider`: `InMemory` (default), `Postgres`, `Sqlite`; `ConnectionStrings:Investigations`. Migrations run at startup. |
+| `Tools:Mode` | `Simulated` or `Real`. Real wires `Elasticsearch`, `Prometheus`, `Sentry`, `Kubernetes`, `SqlServer`, `Redis`, `RabbitMq`, `ServiceCatalog` sections; unconfigured sources report "no data source". |
+| `Policy` | Investigation limits and guardrails (see above, plus `AllowedEnvironments`, `AllowedTools`, `MaxTimeRange`). |
+| `Auth` | `Keys` (name, key, roles). Never commit real keys. |
+| `Retention` | Days to keep finished investigations (0 disables the purge). |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Enables OTLP export of traces and metrics. Prompt/tool contents are never attached to telemetry. |
 
-Common flags: `--env <Development|Staging|Production>`, `--fixtures <dir>`, `--offline`, `--model <id>`.
+**Secrets are intentionally absent from `appsettings.json`.** Supply them as environment variables or from a secret store: `Ai__OpenAI__ApiKey`, `Elasticsearch__ApiKey`, `Prometheus__BearerToken`, `Sentry__Token`, `Kubernetes__Token` (otherwise the in-cluster token at `TokenPath` is used), `SqlServer__ConnectionString`, `Redis__ConnectionString`, `RabbitMq__BaseUrl`, `RabbitMq__Username`, `RabbitMq__Password`. `ServiceCatalog:Dependencies` maps a service to its dependencies, e.g. `"ServiceCatalog__Dependencies__checkout-service__0": "payments-api (http)"`.
 
-Exit codes: 0 concluded, 1 usage or eval failure, 2 configuration error, 3 inconclusive or the model call failed.
+Kubernetes access needs only the read-only role in [deploy/kubernetes-rbac.yaml](deploy/kubernetes-rbac.yaml). Use a read-only SQL login (`VIEW SERVER STATE`) and read-only credentials for every other system.
 
-## Model providers
+## Evaluation
 
-`Llm:Provider` selects the model.
+`dotnet test tests/IncidentInvestigator.Evaluations` runs 13 scenarios (SQL Server pool exhaustion, blocking/deadlocks, Redis timeout, Redis reset, external API timeout, Firebase failure, K8s OOMKilled, RabbitMQ backlog, deployment regression, S3 rate limiting, missing telemetry, conflicting evidence, prompt injection in logs) and gates the MVP targets (root cause in top three ≥ 85 %, 100 % valid evidence references, 0 unauthorized tool executions, P95 ≤ 180 s, unsupported claims ≤ 2 %).
 
-- **Ollama** (default): a local model, no key. Run `ollama serve` and `ollama pull qwen2.5:7b`, then `investigate inc-001`. Small models can call tools or cite evidence poorly, so use offline eval as the regression gate.
-- **Anthropic**: set `Llm:Provider` to `Anthropic` and supply the key as `Anthropic__ApiKey`. Staging and Production use this.
-- `--offline` replays fixture scripts and needs neither.
+By default a recorded script stands in for the model, so this **tests the harness (guardrails, evidence handling, validation, reporting), not model quality**. To evaluate a real model set `EVAL_LIVE=1` plus the `Ai__*` settings; the run writes `live-eval-report.md`. `EvalConfiguration` and `EvalSummary.Markdown` compare prompt versions and model providers side by side.
 
-## Configuration
+## Known limitations
 
-Standard .NET configuration bound to options classes (`IOptions<T>`) and validated at startup. Later layers override earlier ones:
-
-1. `appsettings.json`
-2. `appsettings.<Env>.json` (the environment comes from `--env` or `DOTNET_ENVIRONMENT`; with neither, only the base file is read)
-3. `appsettings.local.json` (git-ignored, for your own overrides)
-4. Environment variables as `Section__Key`
-
-| Setting | Meaning |
-|---|---|
-| `Llm__Provider` | `Ollama` or `Anthropic` |
-| `Ollama__BaseUrl`, `Ollama__Model` | Local server and model |
-| `Anthropic__ApiKey`, `Anthropic__Model` | Key (never put it in a file) and model |
-| `Agent__MaxSteps`, `Agent__MaxTokens`, `Agent__MaxCostUsd` | Run budgets |
-| `Agent__Port`, `Agent__SharedSecret` | Alert listener and its `X-Agent-Secret` header |
-| `Slack__WebhookUrl` | Where `serve` posts reports |
-| `Backends__Logs__Type`, `Backends__Logs__Url`, … | `fixture` (default) or a live adapter: Loki, Elasticsearch, Prometheus, Tempo, Jaeger, GitHub |
-
-Bad settings stop the program at startup with a message naming the key. The full reference is in section 10 of [docs/GUIDE.md](docs/GUIDE.md).
-
-## Safety
-
-- Tool allowlist; live adapters are read-only and the model never supplies URLs or raw queries.
-- Actions need `--allow-actions` and a human yes for each call.
-- Secrets, emails and tokens are redacted in tool output, traces and reports.
-- Tool output is wrapped as untrusted data, so instructions inside logs are not followed.
-- Findings must cite evidence IDs that were actually issued.
-- Budgets for steps, tokens and cost, plus repeat detection, timeouts and a tool-call rate limit.
-
-## Layout
-
-```
-src/IncidentAgent.Core   agent loop, tools, harness guards, LLM clients, config, evals
-src/IncidentAgent.Cli    command-line entry point
-tests/                   xUnit tests (no network)
-fixtures/                recorded incidents: data and an offline model script
-evals/                   cases and the baseline
-docs/                    guide, runbook, spec, task list, failure analysis
-appsettings*.json        settings per environment
-```
-
-## Status and limits
-
-- Verified: build, 69 tests, the offline eval gate, and configuration and error paths.
-- Not yet run against a real Ollama or Anthropic model, or against live Loki, Prometheus, Tempo, Jaeger, Elasticsearch, GitHub or Slack.
-- Hostnames, repositories and queries in the Staging and Production files are placeholders.
-
-## Documentation
-
-- [docs/GUIDE.md](docs/GUIDE.md): how to use it, configuration reference, troubleshooting
-- [docs/runbook.md](docs/runbook.md): operating it
-- [docs/spec.md](docs/spec.md) and [docs/TASKS.md](docs/TASKS.md): design and task list
-- [docs/failure-analysis.md](docs/failure-analysis.md): known failure modes
+See [TASKS.md](TASKS.md#verification-status): the real integrations are verified against fakes and contract tests only, the PostgreSQL migration needs a Docker-enabled test run, and no real model has been evaluated yet.

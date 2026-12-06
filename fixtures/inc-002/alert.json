@@ -1,7 +1,0 @@
-{
-  "id": "inc-002",
-  "service": "orders-api",
-  "symptom": "p99 latency above 3s for 10 minutes",
-  "started_at": "2026-11-21T02:10:00Z",
-  "severity": "SEV2"
-}

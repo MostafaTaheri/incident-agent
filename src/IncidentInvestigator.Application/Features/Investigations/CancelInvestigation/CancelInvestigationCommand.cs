@@ -1,0 +1,4 @@
+using IncidentInvestigator.Domain;
+namespace IncidentInvestigator.Application.Features.Investigations.CancelInvestigation;
+
+public sealed record CancelInvestigationCommand(Guid InvestigationId);

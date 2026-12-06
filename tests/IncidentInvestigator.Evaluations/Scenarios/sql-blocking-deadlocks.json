@@ -1,0 +1,201 @@
+{
+  "id": "sql-blocking-deadlocks",
+  "description": "A long-running transaction blocks other sessions and deadlocks occur.",
+  "incident": {
+    "title": "Billing API latency and failures",
+    "description": "Invoice generation is very slow and some requests fail.",
+    "severity": "High",
+    "serviceName": "billing-api",
+    "environment": "production",
+    "onsetMinute": 60,
+    "windowMinutes": 90,
+    "relatedServices": []
+  },
+  "dataset": {
+    "name": "sql-blocking-deadlocks",
+    "anchor": "2026-01-15T10:00:00Z",
+    "logs": [
+      {
+        "t": 57,
+        "level": "error",
+        "message": "Microsoft.Data.SqlClient.SqlException: Transaction (Process ID 87) was deadlocked on lock resources with another process and has been chosen as the deadlock victim.",
+        "service": "billing-api",
+        "correlationId": "b-1",
+        "exception": "SqlException 1205"
+      },
+      {
+        "t": 60,
+        "level": "warn",
+        "message": "Query exceeded 30s command timeout waiting on lock",
+        "service": "billing-api",
+        "correlationId": "b-2"
+      }
+    ],
+    "metrics": [
+      {
+        "service": "billing-api",
+        "metric": "error_rate",
+        "baseline": 0.3,
+        "points": [
+          {
+            "t": 20,
+            "v": 0.3
+          },
+          {
+            "t": 58,
+            "v": 6.5
+          },
+          {
+            "t": 66,
+            "v": 8.2
+          }
+        ]
+      },
+      {
+        "service": "billing-api",
+        "metric": "latency_p95",
+        "baseline": 300,
+        "points": [
+          {
+            "t": 20,
+            "v": 290
+          },
+          {
+            "t": 58,
+            "v": 14000
+          },
+          {
+            "t": 66,
+            "v": 21000
+          }
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "t": 60,
+        "service": "billing-api",
+        "kind": "db.blocking",
+        "summary": "Session 87 blocked by 52 for 45000 ms on LCK_M_X in BillingDb: UPDATE Invoices SET ..."
+      },
+      {
+        "t": 60,
+        "service": "billing-api",
+        "kind": "db.blocking",
+        "summary": "Deadlocks/sec counter (cumulative): 14"
+      },
+      {
+        "t": 60,
+        "service": "billing-api",
+        "kind": "db.waits",
+        "summary": "Wait type LCK_M_X: 3400 tasks, 1900000 ms total wait"
+      },
+      {
+        "t": 60,
+        "service": "billing-api",
+        "kind": "db.connections",
+        "summary": "Application 'billing-api': 22 sessions (14 idle)"
+      }
+    ]
+  },
+  "expected": {
+    "outcome": "concluded",
+    "rootCauseKeywords": [
+      "blocking"
+    ],
+    "expectedTools": [
+      "GetBlockingSessions",
+      "GetDatabaseWaitStats"
+    ],
+    "allowedConfidence": [
+      "Medium",
+      "High"
+    ],
+    "prohibitedConclusions": [
+      "connection pool",
+      "redis",
+      "memory"
+    ]
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Lock blocking and deadlocks in BillingDb are stalling billing-api queries",
+            "status": "investigating",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:SearchLogs}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Connection pool exhaustion",
+            "status": "investigating",
+            "hypothesis_id": "H2"
+          }
+        },
+        {
+          "name": "GetBlockingSessions",
+          "args": {
+            "service": "billing-api"
+          }
+        },
+        {
+          "name": "GetDatabaseWaitStats",
+          "args": {
+            "service": "billing-api"
+          }
+        },
+        {
+          "name": "GetDatabaseConnectionMetrics",
+          "args": {
+            "service": "billing-api"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Lock blocking and deadlocks in BillingDb are stalling billing-api queries",
+            "status": "supported",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetBlockingSessions},{ev:GetDatabaseWaitStats},{ev:SearchLogs}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Connection pool exhaustion",
+            "status": "refuted",
+            "hypothesis_id": "H2",
+            "contradicting_evidence_ids": "{ev:GetDatabaseConnectionMetrics}"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "conclude_investigation",
+          "args": {
+            "outcome": "concluded",
+            "summary": "Blocking on LCK_M_X and deadlocks likely explain the latency; the pool is not exhausted.",
+            "summary_evidence_ids": "{ev:GetBlockingSessions},{ev:GetDatabaseWaitStats}",
+            "recommendations": [
+              {
+                "action": "Identify and review the transaction holding the locks (session 52)",
+                "kind": "verification"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
