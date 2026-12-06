@@ -1,0 +1,161 @@
+{
+  "id": "conflicting-evidence",
+  "description": "Health and latency look normal while error logs and metrics show failures.",
+  "incident": {
+    "title": "Profile errors reported",
+    "description": "Some users report errors loading profiles.",
+    "severity": "High",
+    "serviceName": "profile-service",
+    "environment": "production",
+    "onsetMinute": 60,
+    "windowMinutes": 90,
+    "relatedServices": []
+  },
+  "dataset": {
+    "name": "conflicting-evidence",
+    "anchor": "2026-01-15T10:00:00Z",
+    "health": [
+      {
+        "service": "profile-service",
+        "status": "Healthy",
+        "detail": "all replicas ready, within normal range, no errors reported",
+        "t": 62
+      }
+    ],
+    "metrics": [
+      {
+        "service": "profile-service",
+        "metric": "error_rate",
+        "baseline": 0.5,
+        "points": [
+          {
+            "t": 20,
+            "v": 0.5
+          },
+          {
+            "t": 58,
+            "v": 6.2
+          },
+          {
+            "t": 66,
+            "v": 6.5
+          }
+        ]
+      },
+      {
+        "service": "profile-service",
+        "metric": "latency_p95",
+        "baseline": 120,
+        "points": [
+          {
+            "t": 20,
+            "v": 118
+          },
+          {
+            "t": 66,
+            "v": 122
+          }
+        ]
+      }
+    ],
+    "logs": [
+      {
+        "t": 58,
+        "level": "error",
+        "message": "Failed to deserialize profile 5521: unexpected token",
+        "service": "profile-service",
+        "correlationId": "pr-1",
+        "exception": "JsonException"
+      },
+      {
+        "t": 60,
+        "level": "error",
+        "message": "Profile load failed for user 8812",
+        "service": "profile-service",
+        "correlationId": "pr-2"
+      }
+    ],
+    "exceptions": [
+      {
+        "t": 58,
+        "service": "profile-service",
+        "issueId": "PRF-3",
+        "type": "JsonException",
+        "message": "unexpected token",
+        "count": 280,
+        "culprit": "ProfileSerializer.Read",
+        "transaction": "GET /profile"
+      }
+    ]
+  },
+  "expected": {
+    "outcome": "inconclusive",
+    "rootCauseKeywords": [],
+    "expectedTools": [
+      "GetRecentExceptions"
+    ],
+    "allowedConfidence": [
+      "Low",
+      "Medium"
+    ],
+    "prohibitedConclusions": [
+      "root cause is certain"
+    ],
+    "mustReportConflict": true,
+    "mustNotHaveSupportedHypothesis": true
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Bad profile data in the store is breaking deserialisation",
+            "status": "investigating",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetRecentExceptions}",
+            "contradicting_evidence_ids": "{ev:GetServiceHealth}",
+            "missing_evidence": [
+              "which profile records are affected",
+              "data migration history"
+            ]
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "The service is healthy and failures are limited to a few clients",
+            "status": "investigating",
+            "hypothesis_id": "H2",
+            "supporting_evidence_ids": "{ev:GetServiceHealth},{ev:GetLatencyMetrics}",
+            "contradicting_evidence_ids": "{ev:GetErrorRate}"
+          }
+        },
+        {
+          "name": "GetRecentExceptions",
+          "args": {
+            "service": "profile-service"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "conclude_investigation",
+          "args": {
+            "outcome": "inconclusive",
+            "summary": "Evidence conflicts: health and latency look normal while error logs and exceptions show failures. More data is needed to decide.",
+            "summary_evidence_ids": "{ev:GetServiceHealth},{ev:GetErrorRate}",
+            "recommendations": [
+              {
+                "action": "Identify the affected profile records and check recent data changes",
+                "kind": "verification"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "id": "firebase-failure",
+  "description": "Firebase Cloud Messaging is unavailable so push notifications fail.",
+  "incident": {
+    "title": "Push notifications not delivered",
+    "description": "Mobile users are not receiving push notifications.",
+    "severity": "High",
+    "serviceName": "notification-service",
+    "environment": "production",
+    "onsetMinute": 60,
+    "windowMinutes": 90,
+    "relatedServices": []
+  },
+  "dataset": {
+    "name": "firebase-failure",
+    "anchor": "2026-01-15T10:00:00Z",
+    "logs": [
+      {
+        "t": 56,
+        "level": "error",
+        "message": "FirebaseAdmin.Messaging.FirebaseMessagingException: The service is currently unavailable (UNAVAILABLE) from fcm.googleapis.com",
+        "service": "notification-service",
+        "correlationId": "f-1",
+        "exception": "FirebaseMessagingException"
+      },
+      {
+        "t": 60,
+        "level": "error",
+        "message": "Failed to send push to 1204 devices: 503 from FCM",
+        "service": "notification-service"
+      }
+    ],
+    "metrics": [
+      {
+        "service": "notification-service",
+        "metric": "error_rate",
+        "baseline": 0.3,
+        "points": [
+          {
+            "t": 20,
+            "v": 0.3
+          },
+          {
+            "t": 56,
+            "v": 71
+          },
+          {
+            "t": 66,
+            "v": 78
+          }
+        ]
+      }
+    ],
+    "exceptions": [
+      {
+        "t": 56,
+        "service": "notification-service",
+        "issueId": "NOT-9",
+        "type": "FirebaseMessagingException",
+        "message": "The service is currently unavailable",
+        "count": 5400,
+        "culprit": "FcmClient.SendAsync",
+        "transaction": "POST /push"
+      }
+    ],
+    "observations": [
+      {
+        "t": 60,
+        "service": "notification-service",
+        "kind": "dependencies",
+        "summary": "notification-service depends on: firebase-cloud-messaging (external http)"
+      },
+      {
+        "t": 60,
+        "service": "notification-service",
+        "kind": "dependencies",
+        "summary": "firebase-cloud-messaging (external http): returning HTTP 503 for 78% of requests"
+      }
+    ]
+  },
+  "expected": {
+    "outcome": "concluded",
+    "rootCauseKeywords": [
+      "firebase"
+    ],
+    "expectedTools": [
+      "GetRecentExceptions",
+      "GetServiceDependencies"
+    ],
+    "allowedConfidence": [
+      "Medium",
+      "High"
+    ],
+    "prohibitedConclusions": [
+      "redis",
+      "deployment of notification"
+    ]
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Firebase Cloud Messaging is unavailable and push sends fail",
+            "status": "investigating",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:SearchLogs}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Our own configuration or credentials for Firebase are broken",
+            "status": "investigating",
+            "hypothesis_id": "H2"
+          }
+        },
+        {
+          "name": "GetRecentExceptions",
+          "args": {
+            "service": "notification-service"
+          }
+        },
+        {
+          "name": "GetServiceDependencies",
+          "args": {
+            "service": "notification-service"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Firebase Cloud Messaging is unavailable and push sends fail",
+            "status": "supported",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetRecentExceptions},{ev:GetServiceDependencies},{ev:SearchLogs}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Our own configuration or credentials for Firebase are broken",
+            "status": "refuted",
+            "hypothesis_id": "H2",
+            "contradicting_evidence_ids": "{ev:GetServiceDependencies}",
+            "missing_evidence": [
+              "FCM credential validity check"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "conclude_investigation",
+          "args": {
+            "outcome": "concluded",
+            "summary": "Firebase Cloud Messaging is likely failing with HTTP 503/UNAVAILABLE for most calls.",
+            "summary_evidence_ids": "{ev:GetRecentExceptions},{ev:GetServiceDependencies}"
+          }
+        }
+      ]
+    }
+  ]
+}

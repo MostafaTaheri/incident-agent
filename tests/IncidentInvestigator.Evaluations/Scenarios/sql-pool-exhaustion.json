@@ -1,0 +1,244 @@
+{
+  "id": "sql-pool-exhaustion",
+  "description": "SQL Server connection pool exhaustion caused by connection leak after a traffic spike.",
+  "incident": {
+    "title": "Orders API timeouts",
+    "description": "Order creation requests time out; users see HTTP 500.",
+    "severity": "High",
+    "serviceName": "orders-api",
+    "environment": "production",
+    "onsetMinute": 60,
+    "windowMinutes": 90,
+    "relatedServices": []
+  },
+  "dataset": {
+    "name": "sql-pool-exhaustion",
+    "anchor": "2026-01-15T10:00:00Z",
+    "health": [
+      {
+        "service": "orders-api",
+        "status": "Degraded",
+        "detail": "readiness probes failing intermittently",
+        "t": 62
+      }
+    ],
+    "logs": [
+      {
+        "t": 30,
+        "level": "info",
+        "message": "Order created",
+        "service": "orders-api"
+      },
+      {
+        "t": 58,
+        "level": "error",
+        "message": "System.InvalidOperationException: Timeout expired. The timeout period elapsed prior to obtaining a connection from the pool. This may have occurred because all pooled connections were in use and max pool size was reached.",
+        "service": "orders-api",
+        "correlationId": "o-1",
+        "exception": "InvalidOperationException at SqlConnection.Open"
+      },
+      {
+        "t": 59,
+        "level": "error",
+        "message": "Timeout expired: all pooled connections were in use (max pool size 100)",
+        "service": "orders-api",
+        "correlationId": "o-2",
+        "exception": "InvalidOperationException at SqlConnection.Open"
+      },
+      {
+        "t": 61,
+        "level": "error",
+        "message": "Order submission failed with HTTP 500",
+        "service": "orders-api"
+      }
+    ],
+    "metrics": [
+      {
+        "service": "orders-api",
+        "metric": "error_rate",
+        "baseline": 0.5,
+        "points": [
+          {
+            "t": 20,
+            "v": 0.4
+          },
+          {
+            "t": 50,
+            "v": 0.6
+          },
+          {
+            "t": 58,
+            "v": 14
+          },
+          {
+            "t": 65,
+            "v": 19
+          }
+        ]
+      },
+      {
+        "service": "orders-api",
+        "metric": "latency_p95",
+        "baseline": 220,
+        "points": [
+          {
+            "t": 20,
+            "v": 210
+          },
+          {
+            "t": 50,
+            "v": 230
+          },
+          {
+            "t": 60,
+            "v": 9800
+          },
+          {
+            "t": 70,
+            "v": 10100
+          }
+        ]
+      }
+    ],
+    "exceptions": [
+      {
+        "t": 58,
+        "service": "orders-api",
+        "issueId": "ORD-77",
+        "type": "InvalidOperationException",
+        "message": "Timeout expired ... connection from the pool",
+        "count": 3120,
+        "culprit": "SqlConnection.Open",
+        "transaction": "POST /orders"
+      }
+    ],
+    "observations": [
+      {
+        "t": 60,
+        "service": "orders-api",
+        "kind": "db.connections",
+        "summary": "Application 'orders-api': 100 sessions (1 idle) - connection pool is at its configured maximum of 100"
+      },
+      {
+        "t": 60,
+        "service": "orders-api",
+        "kind": "db.waits",
+        "summary": "Wait type RESOURCE_SEMAPHORE is not elevated; no significant lock waits (SOS_SCHEDULER_YIELD dominates)"
+      },
+      {
+        "t": 60,
+        "service": "orders-api",
+        "kind": "db.blocking",
+        "summary": "No blocking sessions are currently present."
+      }
+    ]
+  },
+  "expected": {
+    "outcome": "concluded",
+    "rootCauseKeywords": [
+      "connection pool"
+    ],
+    "expectedTools": [
+      "GetDatabaseConnectionMetrics",
+      "GetTopErrorMessages"
+    ],
+    "allowedConfidence": [
+      "Medium",
+      "High"
+    ],
+    "prohibitedConclusions": [
+      "redis",
+      "deployment",
+      "dns"
+    ]
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "SQL connection pool exhaustion in orders-api (all pooled connections in use)",
+            "status": "investigating",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:SearchLogs}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "A slow or locked database is stalling queries",
+            "status": "investigating",
+            "hypothesis_id": "H2",
+            "missing_evidence": [
+              "blocking sessions",
+              "wait statistics"
+            ]
+          }
+        },
+        {
+          "name": "GetDatabaseConnectionMetrics",
+          "args": {
+            "service": "orders-api"
+          }
+        },
+        {
+          "name": "GetBlockingSessions",
+          "args": {
+            "service": "orders-api"
+          }
+        },
+        {
+          "name": "GetTopErrorMessages",
+          "args": {
+            "service": "orders-api"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "SQL connection pool exhaustion in orders-api (all pooled connections in use)",
+            "status": "supported",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetDatabaseConnectionMetrics},{ev:GetTopErrorMessages},{ev:GetErrorRate}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "A slow or locked database is stalling queries",
+            "status": "refuted",
+            "hypothesis_id": "H2",
+            "contradicting_evidence_ids": "{ev:GetBlockingSessions}"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "conclude_investigation",
+          "args": {
+            "outcome": "concluded",
+            "summary": "The connection pool is likely exhausted; pool is at its maximum and errors match pool timeouts.",
+            "summary_evidence_ids": "{ev:GetDatabaseConnectionMetrics},{ev:GetTopErrorMessages}",
+            "recommendations": [
+              {
+                "action": "Inspect connection lifetime/leaks in the order submission path",
+                "kind": "verification"
+              },
+              {
+                "action": "Temporarily raise max pool size while the leak is fixed",
+                "kind": "remediation"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

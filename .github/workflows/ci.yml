@@ -3,7 +3,7 @@ on:
   push:
   pull_request:
 jobs:
-  build-test-eval:
+  build-test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -12,6 +12,5 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
-      - run: dotnet test --no-build -c Release
-      - name: Eval regression gate (offline, scripted)
-        run: dotnet run --no-build -c Release --project src/IncidentAgent.Cli -- eval --offline --check-baseline
+      - name: Unit, architecture, evaluation and integration tests (PostgreSQL via Testcontainers; Docker is available on ubuntu-latest)
+        run: dotnet test --no-build -c Release --logger "trx;LogFileName=results.trx"

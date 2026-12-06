@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="NetArchTest.Rules" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\IncidentInvestigator.Domain\IncidentInvestigator.Domain.csproj" />
+    <ProjectReference Include="..\..\src\IncidentInvestigator.Domain.Messages\IncidentInvestigator.Domain.Messages.csproj" />
+    <ProjectReference Include="..\..\src\IncidentInvestigator.Application\IncidentInvestigator.Application.csproj" />
+    <ProjectReference Include="..\..\src\IncidentInvestigator.Harness\IncidentInvestigator.Harness.csproj" />
+    <ProjectReference Include="..\..\src\IncidentInvestigator.Infrastructure.DataAccess\IncidentInvestigator.Infrastructure.DataAccess.csproj" />
+    <ProjectReference Include="..\..\src\IncidentInvestigator.Infrastructure.External\IncidentInvestigator.Infrastructure.External.csproj" />
+    <ProjectReference Include="..\..\src\IncidentInvestigator.Composition\IncidentInvestigator.Composition.csproj" />
+    <ProjectReference Include="..\..\src\IncidentInvestigator.Api\IncidentInvestigator.Api.csproj" />
+  </ItemGroup>
+</Project>

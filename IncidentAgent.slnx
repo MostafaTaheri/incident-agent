@@ -1,9 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/IncidentAgent.Cli/IncidentAgent.Cli.csproj" />
-    <Project Path="src/IncidentAgent.Core/IncidentAgent.Core.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/IncidentAgent.Tests/IncidentAgent.Tests.csproj" />
-  </Folder>
-</Solution>

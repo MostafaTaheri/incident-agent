@@ -2,3 +2,8 @@ bin/
 obj/
 runs/
 appsettings.local.json
+*.db
+live-eval-report.md
+TestResults/
+.vs/
+graphify-out

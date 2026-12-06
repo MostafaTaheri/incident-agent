@@ -1,7 +1,0 @@
-{"ts": "2026-11-21T02:00:00Z", "level": "INFO", "service": "scheduler", "message": "cron job reporting-batch started (full export of orders table)"}
-{"ts": "2026-11-21T02:05:00Z", "level": "WARN", "service": "orders-api", "message": "slow query 4200ms: SELECT * FROM orders WHERE status='open'"}
-{"ts": "2026-11-21T02:08:00Z", "level": "ERROR", "service": "orders-api", "message": "connection pool exhausted: 50/50 in use, waiting=31"}
-{"ts": "2026-11-21T02:09:00Z", "level": "ERROR", "service": "orders-api", "message": "timeout acquiring DB connection after 3000ms"}
-{"ts": "2026-11-21T02:10:00Z", "level": "ERROR", "service": "orders-api", "message": "timeout acquiring DB connection after 3000ms"}
-{"ts": "2026-11-21T02:11:00Z", "level": "WARN", "service": "reporting-batch", "message": "query running 640s rows_scanned=48000000"}
-{"ts": "2026-11-21T02:12:00Z", "level": "ERROR", "service": "orders-api", "message": "connection pool exhausted: 50/50 in use, waiting=44"}

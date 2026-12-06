@@ -1,0 +1,26 @@
+<Solution>
+  <Folder Name="/Presentation/">
+    <Project Path="src/IncidentInvestigator.Api/IncidentInvestigator.Api.csproj" />
+  </Folder>
+  <Folder Name="/Business/">
+    <Project Path="src/IncidentInvestigator.Application/IncidentInvestigator.Application.csproj" />
+    <Project Path="src/IncidentInvestigator.Harness/IncidentInvestigator.Harness.csproj" />
+  </Folder>
+  <Folder Name="/Domain/">
+    <Project Path="src/IncidentInvestigator.Domain/IncidentInvestigator.Domain.csproj" />
+    <Project Path="src/IncidentInvestigator.Domain.Messages/IncidentInvestigator.Domain.Messages.csproj" />
+  </Folder>
+  <Folder Name="/Infrastructure/">
+    <Project Path="src/IncidentInvestigator.Infrastructure.DataAccess/IncidentInvestigator.Infrastructure.DataAccess.csproj" />
+    <Project Path="src/IncidentInvestigator.Infrastructure.External/IncidentInvestigator.Infrastructure.External.csproj" />
+  </Folder>
+  <Folder Name="/Composition/">
+    <Project Path="src/IncidentInvestigator.Composition/IncidentInvestigator.Composition.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="tests/IncidentInvestigator.ArchTests/IncidentInvestigator.ArchTests.csproj" />
+    <Project Path="tests/IncidentInvestigator.Evaluations/IncidentInvestigator.Evaluations.csproj" />
+    <Project Path="tests/IncidentInvestigator.IntegrationTests/IncidentInvestigator.IntegrationTests.csproj" />
+    <Project Path="tests/IncidentInvestigator.UnitTests/IncidentInvestigator.UnitTests.csproj" />
+  </Folder>
+</Solution>

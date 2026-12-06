@@ -1,0 +1,188 @@
+{
+  "id": "rabbitmq-backlog",
+  "description": "Queue consumers stopped and the backlog is growing.",
+  "incident": {
+    "title": "Emails delayed",
+    "description": "Customers report emails arriving hours late.",
+    "severity": "High",
+    "serviceName": "email-worker",
+    "environment": "production",
+    "onsetMinute": 60,
+    "windowMinutes": 90,
+    "relatedServices": []
+  },
+  "dataset": {
+    "name": "rabbitmq-backlog",
+    "anchor": "2026-01-15T10:00:00Z",
+    "logs": [
+      {
+        "t": 52,
+        "level": "error",
+        "message": "Consumer cancelled by broker: channel closed unexpectedly",
+        "service": "email-worker",
+        "correlationId": "e-1"
+      },
+      {
+        "t": 53,
+        "level": "error",
+        "message": "Unhandled exception in message handler; consumer exiting",
+        "service": "email-worker",
+        "correlationId": "e-2",
+        "exception": "InvalidOperationException"
+      }
+    ],
+    "metrics": [
+      {
+        "service": "email-worker",
+        "metric": "request_rate",
+        "baseline": 40,
+        "points": [
+          {
+            "t": 20,
+            "v": 41
+          },
+          {
+            "t": 52,
+            "v": 0.5
+          },
+          {
+            "t": 66,
+            "v": 0.2
+          }
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "t": 60,
+        "service": "email-worker",
+        "kind": "queue.backlog",
+        "summary": "Queue emails.outbound: 480000 messages (479000 ready, 1000 unacked); publish rate 120/s, ack rate 0/s"
+      },
+      {
+        "t": 60,
+        "service": "email-worker",
+        "kind": "queue.consumers",
+        "summary": "Queue emails.outbound: 0 consumer(s), utilisation n/a, state running"
+      },
+      {
+        "t": 53,
+        "service": "email-worker",
+        "kind": "k8s.restarts",
+        "summary": "Pod email-worker-5c restarted 5 time(s); last termination: Error (exit code 1)"
+      }
+    ],
+    "deployments": [
+      {
+        "t": 49,
+        "service": "email-worker",
+        "version": "1.8.0",
+        "previousVersion": "1.7.2",
+        "change": "New template renderer",
+        "deployedBy": "ci"
+      }
+    ]
+  },
+  "expected": {
+    "outcome": "concluded",
+    "rootCauseKeywords": [
+      "consumer"
+    ],
+    "expectedTools": [
+      "GetQueueBacklog",
+      "GetQueueConsumerStatus"
+    ],
+    "allowedConfidence": [
+      "Medium",
+      "High"
+    ],
+    "prohibitedConclusions": [
+      "publisher overload",
+      "redis"
+    ]
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Queue consumers have stopped, so the backlog grows",
+            "status": "investigating",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:SearchLogs}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "The publisher is flooding the queue",
+            "status": "investigating",
+            "hypothesis_id": "H2"
+          }
+        },
+        {
+          "name": "GetQueueBacklog",
+          "args": {
+            "service": "email-worker"
+          }
+        },
+        {
+          "name": "GetQueueConsumerStatus",
+          "args": {
+            "service": "email-worker"
+          }
+        },
+        {
+          "name": "GetRequestRate",
+          "args": {
+            "service": "email-worker"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Queue consumers have stopped, so the backlog grows",
+            "status": "supported",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetQueueConsumerStatus},{ev:GetQueueBacklog},{ev:SearchLogs}",
+            "missing_evidence": [
+              "root cause of the handler exception"
+            ]
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "The publisher is flooding the queue",
+            "status": "refuted",
+            "hypothesis_id": "H2",
+            "contradicting_evidence_ids": "{ev:GetQueueBacklog}"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "conclude_investigation",
+          "args": {
+            "outcome": "concluded",
+            "summary": "The queue has 0 consumers while messages keep arriving; consumers exited after a handler exception.",
+            "summary_evidence_ids": "{ev:GetQueueConsumerStatus},{ev:GetQueueBacklog}",
+            "recommendations": [
+              {
+                "action": "Review the 1.8.0 template renderer exception path",
+                "kind": "verification"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

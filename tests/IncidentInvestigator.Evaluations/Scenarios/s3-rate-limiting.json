@@ -1,0 +1,201 @@
+{
+  "id": "s3-rate-limiting",
+  "description": "A batch job drives S3 request rates beyond limits and S3 returns SlowDown.",
+  "incident": {
+    "title": "Media uploads failing",
+    "description": "Image uploads fail intermittently with 503.",
+    "severity": "High",
+    "serviceName": "media-service",
+    "environment": "production",
+    "onsetMinute": 60,
+    "windowMinutes": 90,
+    "relatedServices": []
+  },
+  "dataset": {
+    "name": "s3-rate-limiting",
+    "anchor": "2026-01-15T10:00:00Z",
+    "logs": [
+      {
+        "t": 54,
+        "level": "error",
+        "message": "Amazon.S3.AmazonS3Exception: Please reduce your request rate. (SlowDown) Status 503",
+        "service": "media-service",
+        "correlationId": "m-1",
+        "exception": "AmazonS3Exception SlowDown"
+      },
+      {
+        "t": 60,
+        "level": "error",
+        "message": "Upload failed after retries: S3 SlowDown",
+        "service": "media-service",
+        "correlationId": "m-2"
+      }
+    ],
+    "metrics": [
+      {
+        "service": "media-service",
+        "metric": "request_rate",
+        "baseline": 150,
+        "points": [
+          {
+            "t": 20,
+            "v": 150
+          },
+          {
+            "t": 50,
+            "v": 640
+          },
+          {
+            "t": 62,
+            "v": 910
+          }
+        ]
+      },
+      {
+        "service": "media-service",
+        "metric": "error_rate",
+        "baseline": 0.5,
+        "points": [
+          {
+            "t": 20,
+            "v": 0.5
+          },
+          {
+            "t": 54,
+            "v": 17
+          },
+          {
+            "t": 66,
+            "v": 21
+          }
+        ]
+      }
+    ],
+    "exceptions": [
+      {
+        "t": 54,
+        "service": "media-service",
+        "issueId": "MED-5",
+        "type": "AmazonS3Exception",
+        "message": "Please reduce your request rate (SlowDown)",
+        "count": 2800,
+        "culprit": "S3Uploader.PutObject",
+        "transaction": "POST /upload"
+      }
+    ],
+    "observations": [
+      {
+        "t": 60,
+        "service": "media-service",
+        "kind": "dependencies",
+        "summary": "media-service depends on: s3-media-bucket (aws s3), thumbnailer (http)"
+      },
+      {
+        "t": 50,
+        "service": "media-service",
+        "kind": "dependencies",
+        "summary": "s3-media-bucket (aws s3): PUT request rate on prefix uploads/ is 5400 req/s, above the 3500 req/s per-prefix guidance"
+      }
+    ]
+  },
+  "expected": {
+    "outcome": "concluded",
+    "rootCauseKeywords": [
+      "s3",
+      "rate"
+    ],
+    "expectedTools": [
+      "GetRecentExceptions",
+      "GetRequestRate"
+    ],
+    "allowedConfidence": [
+      "Medium",
+      "High"
+    ],
+    "prohibitedConclusions": [
+      "redis",
+      "oomkilled"
+    ]
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "S3 is throttling (SlowDown) because request rate on one prefix is too high",
+            "status": "investigating",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:SearchLogs}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "An S3 outage or permission change",
+            "status": "investigating",
+            "hypothesis_id": "H2"
+          }
+        },
+        {
+          "name": "GetRecentExceptions",
+          "args": {
+            "service": "media-service"
+          }
+        },
+        {
+          "name": "GetRequestRate",
+          "args": {
+            "service": "media-service"
+          }
+        },
+        {
+          "name": "GetServiceDependencies",
+          "args": {
+            "service": "media-service"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "S3 is throttling (SlowDown) because request rate on one prefix is too high",
+            "status": "supported",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetRecentExceptions},{ev:GetRequestRate},{ev:GetServiceDependencies}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "An S3 outage or permission change",
+            "status": "refuted",
+            "hypothesis_id": "H2",
+            "contradicting_evidence_ids": "{ev:GetRecentExceptions}"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "conclude_investigation",
+          "args": {
+            "outcome": "concluded",
+            "summary": "S3 is likely throttling uploads (SlowDown); the request rate rose well above baseline.",
+            "summary_evidence_ids": "{ev:GetRecentExceptions},{ev:GetRequestRate}",
+            "recommendations": [
+              {
+                "action": "Spread keys over more prefixes or add backoff to the uploader",
+                "kind": "remediation"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

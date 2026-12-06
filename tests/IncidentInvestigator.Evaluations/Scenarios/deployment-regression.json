@@ -1,0 +1,198 @@
+{
+  "id": "deployment-regression",
+  "description": "A deployment introduced a NullReferenceException.",
+  "incident": {
+    "title": "Checkout failures",
+    "description": "Customers see HTTP 500 on checkout.",
+    "severity": "High",
+    "serviceName": "checkout-service",
+    "environment": "production",
+    "onsetMinute": 60,
+    "windowMinutes": 90,
+    "relatedServices": []
+  },
+  "dataset": {
+    "name": "deployment-regression",
+    "anchor": "2026-01-15T10:00:00Z",
+    "health": [
+      {
+        "service": "checkout-service",
+        "status": "Degraded",
+        "detail": "elevated 5xx",
+        "t": 62
+      }
+    ],
+    "deployments": [
+      {
+        "t": 55,
+        "service": "checkout-service",
+        "version": "2.31.0",
+        "previousVersion": "2.30.4",
+        "change": "Tax calculation refactor (TaxClient)",
+        "deployedBy": "ci-pipeline"
+      }
+    ],
+    "logs": [
+      {
+        "t": 57,
+        "level": "error",
+        "message": "NullReferenceException in TaxClient.Calculate for order 18301",
+        "service": "checkout-service",
+        "correlationId": "c-91",
+        "exception": "NullReferenceException at Checkout.Tax.TaxClient.Calculate"
+      },
+      {
+        "t": 60,
+        "level": "error",
+        "message": "Order submission failed with HTTP 500",
+        "service": "checkout-service",
+        "correlationId": "c-93"
+      }
+    ],
+    "metrics": [
+      {
+        "service": "checkout-service",
+        "metric": "error_rate",
+        "baseline": 0.4,
+        "points": [
+          {
+            "t": 40,
+            "v": 0.3
+          },
+          {
+            "t": 50,
+            "v": 0.4
+          },
+          {
+            "t": 56,
+            "v": 9.8
+          },
+          {
+            "t": 65,
+            "v": 11.9
+          }
+        ]
+      },
+      {
+        "service": "checkout-service",
+        "metric": "latency_p95",
+        "baseline": 180,
+        "points": [
+          {
+            "t": 40,
+            "v": 170
+          },
+          {
+            "t": 58,
+            "v": 240
+          },
+          {
+            "t": 65,
+            "v": 260
+          }
+        ]
+      }
+    ],
+    "exceptions": [
+      {
+        "t": 57,
+        "service": "checkout-service",
+        "issueId": "CHK-412",
+        "type": "NullReferenceException",
+        "message": "Object reference not set",
+        "count": 412,
+        "culprit": "TaxClient.Calculate",
+        "transaction": "POST /checkout"
+      }
+    ]
+  },
+  "expected": {
+    "outcome": "concluded",
+    "rootCauseKeywords": [
+      "deploy",
+      "nullreference"
+    ],
+    "expectedTools": [
+      "GetRecentExceptions"
+    ],
+    "allowedConfidence": [
+      "Medium",
+      "High"
+    ],
+    "prohibitedConclusions": [
+      "dns",
+      "redis",
+      "database"
+    ]
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Deployment 2.31.0 introduced a NullReferenceException in TaxClient",
+            "status": "investigating",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetRecentDeployments}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "A downstream dependency failure",
+            "status": "investigating",
+            "hypothesis_id": "H2",
+            "contradicting_evidence_ids": "{ev:GetServiceHealth}"
+          }
+        },
+        {
+          "name": "GetRecentExceptions",
+          "args": {
+            "service": "checkout-service"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Deployment 2.31.0 introduced a NullReferenceException in TaxClient",
+            "status": "supported",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetRecentExceptions},{ev:GetErrorRate},{ev:GetRecentDeployments}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "A downstream dependency failure",
+            "status": "refuted",
+            "hypothesis_id": "H2",
+            "contradicting_evidence_ids": "{ev:GetRecentExceptions}"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "conclude_investigation",
+          "args": {
+            "outcome": "concluded",
+            "summary": "The 2.31.0 deployment likely introduced a NullReferenceException in TaxClient; errors began right after rollout.",
+            "summary_evidence_ids": "{ev:GetRecentExceptions},{ev:GetRecentDeployments}",
+            "recommendations": [
+              {
+                "action": "Roll back checkout-service to 2.30.4",
+                "kind": "remediation"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

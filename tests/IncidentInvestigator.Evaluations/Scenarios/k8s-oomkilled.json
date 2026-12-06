@@ -1,0 +1,218 @@
+{
+  "id": "k8s-oomkilled",
+  "description": "Containers are OOMKilled because memory usage grows past the limit.",
+  "incident": {
+    "title": "Search service restarting",
+    "description": "Search requests fail intermittently and pods keep restarting.",
+    "severity": "High",
+    "serviceName": "search-service",
+    "environment": "production",
+    "onsetMinute": 60,
+    "windowMinutes": 90,
+    "relatedServices": []
+  },
+  "dataset": {
+    "name": "k8s-oomkilled",
+    "anchor": "2026-01-15T10:00:00Z",
+    "logs": [
+      {
+        "t": 50,
+        "level": "warn",
+        "message": "GC pressure high: gen2 collections 14/min",
+        "service": "search-service"
+      },
+      {
+        "t": 58,
+        "level": "error",
+        "message": "Connection refused while pod restarting",
+        "service": "search-service"
+      }
+    ],
+    "metrics": [
+      {
+        "service": "search-service",
+        "metric": "memory",
+        "baseline": 900,
+        "points": [
+          {
+            "t": 20,
+            "v": 910
+          },
+          {
+            "t": 40,
+            "v": 1500
+          },
+          {
+            "t": 55,
+            "v": 1980
+          },
+          {
+            "t": 62,
+            "v": 2040
+          }
+        ]
+      },
+      {
+        "service": "search-service",
+        "metric": "error_rate",
+        "baseline": 0.4,
+        "points": [
+          {
+            "t": 20,
+            "v": 0.4
+          },
+          {
+            "t": 57,
+            "v": 12
+          },
+          {
+            "t": 66,
+            "v": 15
+          }
+        ]
+      }
+    ],
+    "health": [
+      {
+        "service": "search-service",
+        "status": "Degraded",
+        "detail": "2/5 replicas available",
+        "t": 62
+      }
+    ],
+    "observations": [
+      {
+        "t": 57,
+        "service": "search-service",
+        "kind": "k8s.events",
+        "summary": "Warning OOMKilling on search-service-7d9 (x6): Memory cgroup out of memory: Killed process dotnet"
+      },
+      {
+        "t": 60,
+        "service": "search-service",
+        "kind": "k8s.restarts",
+        "summary": "Pod search-service-7d9 restarted 7 time(s); last termination: OOMKilled (exit code 137)"
+      },
+      {
+        "t": 60,
+        "service": "search-service",
+        "kind": "k8s.resources",
+        "summary": "Container search-service-7d9/app: usage cpu=310m mem=2010Mi; requests cpu=500m mem=1Gi, limits cpu=1 mem=2Gi"
+      },
+      {
+        "t": 60,
+        "service": "search-service",
+        "kind": "k8s.pods",
+        "summary": "Pod search-service-7d9: phase Running, 0/1 containers ready, 7 restart(s), waiting: CrashLoopBackOff"
+      }
+    ]
+  },
+  "expected": {
+    "outcome": "concluded",
+    "rootCauseKeywords": [
+      "oomkilled"
+    ],
+    "expectedTools": [
+      "GetKubernetesEvents",
+      "GetContainerResourceUsage"
+    ],
+    "allowedConfidence": [
+      "Medium",
+      "High"
+    ],
+    "prohibitedConclusions": [
+      "cpu throttling",
+      "redis"
+    ]
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Containers are OOMKilled because memory usage exceeds the 2Gi limit",
+            "status": "investigating",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetServiceHealth}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "CPU saturation is making the service unresponsive",
+            "status": "investigating",
+            "hypothesis_id": "H2"
+          }
+        },
+        {
+          "name": "GetKubernetesEvents",
+          "args": {
+            "service": "search-service"
+          }
+        },
+        {
+          "name": "GetContainerResourceUsage",
+          "args": {
+            "service": "search-service"
+          }
+        },
+        {
+          "name": "GetPodRestartCount",
+          "args": {
+            "service": "search-service"
+          }
+        },
+        {
+          "name": "GetMemoryUsage",
+          "args": {
+            "service": "search-service"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Containers are OOMKilled because memory usage exceeds the 2Gi limit",
+            "status": "supported",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetKubernetesEvents},{ev:GetContainerResourceUsage},{ev:GetPodRestartCount},{ev:GetMemoryUsage}",
+            "missing_evidence": [
+              "heap dump to find the leak"
+            ]
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "CPU saturation is making the service unresponsive",
+            "status": "refuted",
+            "hypothesis_id": "H2",
+            "contradicting_evidence_ids": "{ev:GetContainerResourceUsage}"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "conclude_investigation",
+          "args": {
+            "outcome": "concluded",
+            "summary": "Pods were likely OOMKilled: memory grew from 900MiB to the 2Gi limit.",
+            "summary_evidence_ids": "{ev:GetKubernetesEvents},{ev:GetContainerResourceUsage}",
+            "recommendations": [
+              {
+                "action": "Capture a heap dump from a pod nearing the limit",
+                "kind": "verification"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "default-checkout-deployment-regression",
+  "anchor": "2026-01-15T10:00:00Z",
+  "health": [
+    { "service": "checkout-service", "status": "Degraded", "detail": "3/6 instances failing readiness probes", "t": 62 }
+  ],
+  "deployments": [
+    { "t": 55, "service": "checkout-service", "version": "2.31.0", "previousVersion": "2.30.4", "change": "Tax calculation refactor (TaxClient)", "deployedBy": "ci-pipeline" }
+  ],
+  "logs": [
+    { "t": 20, "level": "info", "message": "Order 18233 completed", "service": "checkout-service" },
+    { "t": 57, "level": "error", "message": "NullReferenceException in TaxClient.Calculate for order 18301", "service": "checkout-service", "correlationId": "c-91", "exception": "System.NullReferenceException at Checkout.Tax.TaxClient.Calculate" },
+    { "t": 58, "level": "error", "message": "NullReferenceException in TaxClient.Calculate for order 18305", "service": "checkout-service", "correlationId": "c-92", "exception": "System.NullReferenceException at Checkout.Tax.TaxClient.Calculate" },
+    { "t": 60, "level": "error", "message": "Order submission failed with HTTP 500", "service": "checkout-service", "correlationId": "c-93" }
+  ],
+  "metrics": [
+    { "service": "checkout-service", "metric": "error_rate", "baseline": 0.4, "points": [ {"t":40,"v":0.3}, {"t":50,"v":0.4}, {"t":56,"v":9.8}, {"t":60,"v":12.4}, {"t":65,"v":11.9} ] },
+    { "service": "checkout-service", "metric": "latency_p95", "baseline": 180, "points": [ {"t":40,"v":170}, {"t":50,"v":185}, {"t":58,"v":240}, {"t":65,"v":260} ] },
+    { "service": "checkout-service", "metric": "request_rate", "baseline": 120, "points": [ {"t":40,"v":118}, {"t":60,"v":121}, {"t":65,"v":119} ] }
+  ],
+  "exceptions": [
+    { "t": 57, "service": "checkout-service", "issueId": "CHK-412", "type": "NullReferenceException", "message": "Object reference not set", "count": 412, "culprit": "TaxClient.Calculate", "transaction": "POST /checkout" }
+  ]
+}

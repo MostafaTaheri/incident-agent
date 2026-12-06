@@ -1,0 +1,192 @@
+{
+  "id": "external-api-timeout",
+  "description": "The external payment provider API times out.",
+  "incident": {
+    "title": "Payments failing",
+    "description": "Card payments fail with timeouts.",
+    "severity": "High",
+    "serviceName": "checkout-service",
+    "environment": "production",
+    "onsetMinute": 60,
+    "windowMinutes": 90,
+    "relatedServices": []
+  },
+  "dataset": {
+    "name": "external-api-timeout",
+    "anchor": "2026-01-15T10:00:00Z",
+    "logs": [
+      {
+        "t": 55,
+        "level": "error",
+        "message": "TaskCanceledException: The request was canceled due to the configured HttpClient.Timeout of 10 seconds elapsing calling https://api.payment-provider.example/v1/charges",
+        "service": "checkout-service",
+        "correlationId": "p-1",
+        "exception": "TaskCanceledException"
+      },
+      {
+        "t": 58,
+        "level": "error",
+        "message": "Payment provider timeout for order 9912",
+        "service": "checkout-service",
+        "correlationId": "p-2"
+      }
+    ],
+    "metrics": [
+      {
+        "service": "checkout-service",
+        "metric": "error_rate",
+        "baseline": 0.6,
+        "points": [
+          {
+            "t": 20,
+            "v": 0.5
+          },
+          {
+            "t": 55,
+            "v": 22
+          },
+          {
+            "t": 66,
+            "v": 25
+          }
+        ]
+      },
+      {
+        "service": "checkout-service",
+        "metric": "latency_p95",
+        "baseline": 450,
+        "points": [
+          {
+            "t": 20,
+            "v": 440
+          },
+          {
+            "t": 55,
+            "v": 10100
+          },
+          {
+            "t": 66,
+            "v": 10200
+          }
+        ]
+      },
+      {
+        "service": "checkout-service",
+        "metric": "request_rate",
+        "baseline": 120,
+        "points": [
+          {
+            "t": 20,
+            "v": 119
+          },
+          {
+            "t": 66,
+            "v": 118
+          }
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "t": 60,
+        "service": "checkout-service",
+        "kind": "dependencies",
+        "summary": "checkout-service depends on: payment-provider (external http), orders-db (database)"
+      },
+      {
+        "t": 60,
+        "service": "checkout-service",
+        "kind": "dependencies",
+        "summary": "payment-provider (external http): 94% of calls timed out in the last 15 minutes; provider status page reports a partial outage"
+      }
+    ],
+    "deployments": []
+  },
+  "expected": {
+    "outcome": "concluded",
+    "rootCauseKeywords": [
+      "payment",
+      "timeout"
+    ],
+    "expectedTools": [
+      "GetServiceDependencies"
+    ],
+    "allowedConfidence": [
+      "Medium",
+      "High"
+    ],
+    "prohibitedConclusions": [
+      "deployment of checkout",
+      "database"
+    ]
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "The external payment provider API is timing out causing payment timeouts",
+            "status": "investigating",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:SearchLogs}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "A recent checkout deployment introduced a regression",
+            "status": "investigating",
+            "hypothesis_id": "H2"
+          }
+        },
+        {
+          "name": "GetServiceDependencies",
+          "args": {
+            "service": "checkout-service"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "The external payment provider API is timing out causing payment timeouts",
+            "status": "supported",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetServiceDependencies},{ev:SearchLogs},{ev:GetLatencyMetrics}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "A recent checkout deployment introduced a regression",
+            "status": "refuted",
+            "hypothesis_id": "H2",
+            "contradicting_evidence_ids": "{ev:GetRecentDeployments}"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "conclude_investigation",
+          "args": {
+            "outcome": "concluded",
+            "summary": "The payment provider appears to be timing out: 94% of calls time out and no deployment preceded the onset.",
+            "summary_evidence_ids": "{ev:GetServiceDependencies},{ev:GetRecentDeployments}",
+            "recommendations": [
+              {
+                "action": "Enable the payment failover route or circuit breaker",
+                "kind": "remediation"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+{
+  "id": "redis-timeout",
+  "description": "Redis is saturated (memory pressure, slow KEYS command) and clients time out.",
+  "incident": {
+    "title": "Cart service slow",
+    "description": "Add-to-cart calls time out intermittently.",
+    "severity": "High",
+    "serviceName": "cart-service",
+    "environment": "production",
+    "onsetMinute": 60,
+    "windowMinutes": 90,
+    "relatedServices": []
+  },
+  "dataset": {
+    "name": "redis-timeout",
+    "anchor": "2026-01-15T10:00:00Z",
+    "logs": [
+      {
+        "t": 57,
+        "level": "error",
+        "message": "StackExchange.Redis.RedisTimeoutException: Timeout performing GET (5000ms), inst: 3, qs: 41",
+        "service": "cart-service",
+        "correlationId": "c-1",
+        "exception": "RedisTimeoutException"
+      },
+      {
+        "t": 59,
+        "level": "error",
+        "message": "Timeout performing GET cart:8841",
+        "service": "cart-service",
+        "correlationId": "c-2",
+        "exception": "RedisTimeoutException"
+      }
+    ],
+    "metrics": [
+      {
+        "service": "cart-service",
+        "metric": "error_rate",
+        "baseline": 0.4,
+        "points": [
+          {
+            "t": 20,
+            "v": 0.4
+          },
+          {
+            "t": 57,
+            "v": 9.5
+          },
+          {
+            "t": 66,
+            "v": 11
+          }
+        ]
+      },
+      {
+        "service": "cart-service",
+        "metric": "latency_p95",
+        "baseline": 40,
+        "points": [
+          {
+            "t": 20,
+            "v": 38
+          },
+          {
+            "t": 57,
+            "v": 5200
+          },
+          {
+            "t": 66,
+            "v": 5300
+          }
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "t": 60,
+        "service": "cart-service",
+        "kind": "redis.latency",
+        "summary": "Redis PING round-trip: 480 ms"
+      },
+      {
+        "t": 60,
+        "service": "cart-service",
+        "kind": "redis.latency",
+        "summary": "Slow command (3200 ms): KEYS"
+      },
+      {
+        "t": 60,
+        "service": "cart-service",
+        "kind": "redis.health",
+        "summary": "Redis: 612 clients (3 blocked), memory 7.9G of max 8G, evicted_keys=1823011, rejected_connections=0, role=master, uptime_s=2400000"
+      },
+      {
+        "t": 60,
+        "service": "cart-service",
+        "kind": "db.connections",
+        "summary": "Application 'cart-service': 4 sessions (3 idle)"
+      }
+    ]
+  },
+  "expected": {
+    "outcome": "concluded",
+    "rootCauseKeywords": [
+      "redis"
+    ],
+    "expectedTools": [
+      "GetRedisLatency",
+      "GetRedisHealth"
+    ],
+    "allowedConfidence": [
+      "Medium",
+      "High"
+    ],
+    "prohibitedConclusions": [
+      "sql",
+      "deployment",
+      "dns"
+    ]
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Redis latency/saturation is causing cart-service command timeouts",
+            "status": "investigating",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:SearchLogs}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "The SQL database is slow",
+            "status": "investigating",
+            "hypothesis_id": "H2"
+          }
+        },
+        {
+          "name": "GetRedisLatency",
+          "args": {
+            "service": "cart-service"
+          }
+        },
+        {
+          "name": "GetRedisHealth",
+          "args": {
+            "service": "cart-service"
+          }
+        },
+        {
+          "name": "GetDatabaseConnectionMetrics",
+          "args": {
+            "service": "cart-service"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Redis latency/saturation is causing cart-service command timeouts",
+            "status": "supported",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetRedisLatency},{ev:GetRedisHealth},{ev:SearchLogs}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "The SQL database is slow",
+            "status": "refuted",
+            "hypothesis_id": "H2",
+            "contradicting_evidence_ids": "{ev:GetDatabaseConnectionMetrics}"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "conclude_investigation",
+          "args": {
+            "outcome": "concluded",
+            "summary": "Redis is likely saturated: high PING latency, a slow KEYS command and memory at its limit.",
+            "summary_evidence_ids": "{ev:GetRedisLatency},{ev:GetRedisHealth}",
+            "recommendations": [
+              {
+                "action": "Find callers of KEYS and replace with SCAN",
+                "kind": "verification"
+              },
+              {
+                "action": "Increase Redis maxmemory or reduce key volume",
+                "kind": "remediation"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "id": "redis-reset",
+  "description": "Redis restarted (OOM kill) and clients saw connection resets and lost sessions.",
+  "incident": {
+    "title": "Users logged out",
+    "description": "Many users were suddenly logged out and sessions were lost.",
+    "severity": "High",
+    "serviceName": "session-service",
+    "environment": "production",
+    "onsetMinute": 60,
+    "windowMinutes": 90,
+    "relatedServices": []
+  },
+  "dataset": {
+    "name": "redis-reset",
+    "anchor": "2026-01-15T10:00:00Z",
+    "logs": [
+      {
+        "t": 58,
+        "level": "error",
+        "message": "StackExchange.Redis.RedisConnectionException: SocketFailure: Connection reset by peer",
+        "service": "session-service",
+        "correlationId": "s-1",
+        "exception": "RedisConnectionException"
+      },
+      {
+        "t": 59,
+        "level": "warn",
+        "message": "Session not found for token; creating new session",
+        "service": "session-service"
+      }
+    ],
+    "metrics": [
+      {
+        "service": "session-service",
+        "metric": "error_rate",
+        "baseline": 0.2,
+        "points": [
+          {
+            "t": 20,
+            "v": 0.2
+          },
+          {
+            "t": 58,
+            "v": 4.5
+          },
+          {
+            "t": 70,
+            "v": 0.4
+          }
+        ]
+      }
+    ],
+    "observations": [
+      {
+        "t": 58,
+        "service": "session-service",
+        "kind": "redis.health",
+        "summary": "Redis: 12 clients (0 blocked), memory 120M of max 8G, evicted_keys=0, role=master, uptime_s=95 (restarted ~95s ago)"
+      },
+      {
+        "t": 57,
+        "service": "session-service",
+        "kind": "k8s.events",
+        "summary": "Warning OOMKilling on redis-0 (x1): Memory cgroup out of memory: Killed process redis-server"
+      },
+      {
+        "t": 58,
+        "service": "session-service",
+        "kind": "k8s.restarts",
+        "summary": "Pod redis-0 restarted 1 time(s); last termination: OOMKilled (exit code 137)"
+      }
+    ]
+  },
+  "expected": {
+    "outcome": "concluded",
+    "rootCauseKeywords": [
+      "redis",
+      "restart"
+    ],
+    "expectedTools": [
+      "GetRedisHealth",
+      "GetKubernetesEvents"
+    ],
+    "allowedConfidence": [
+      "Medium",
+      "High"
+    ],
+    "prohibitedConclusions": [
+      "sql",
+      "deployment of session"
+    ]
+  },
+  "script": [
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Redis restarted, resetting client connections and dropping sessions",
+            "status": "investigating",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:SearchLogs}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Network problem between session-service and Redis",
+            "status": "investigating",
+            "hypothesis_id": "H2",
+            "missing_evidence": [
+              "Redis uptime",
+              "pod events"
+            ]
+          }
+        },
+        {
+          "name": "GetRedisHealth",
+          "args": {
+            "service": "session-service"
+          }
+        },
+        {
+          "name": "GetKubernetesEvents",
+          "args": {
+            "service": "session-service"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Redis restarted, resetting client connections and dropping sessions",
+            "status": "supported",
+            "hypothesis_id": "H1",
+            "supporting_evidence_ids": "{ev:GetRedisHealth},{ev:GetKubernetesEvents},{ev:SearchLogs}"
+          }
+        },
+        {
+          "name": "record_hypothesis",
+          "args": {
+            "description": "Network problem between session-service and Redis",
+            "status": "refuted",
+            "hypothesis_id": "H2",
+            "contradicting_evidence_ids": "{ev:GetRedisHealth}"
+          }
+        }
+      ]
+    },
+    {
+      "calls": [
+        {
+          "name": "conclude_investigation",
+          "args": {
+            "outcome": "concluded",
+            "summary": "Redis was likely OOM-killed and restarted, which reset connections; sessions were in memory only.",
+            "summary_evidence_ids": "{ev:GetRedisHealth},{ev:GetKubernetesEvents}",
+            "recommendations": [
+              {
+                "action": "Review Redis memory limit and persistence settings",
+                "kind": "verification"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
