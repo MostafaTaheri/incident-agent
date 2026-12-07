@@ -11,13 +11,13 @@ public class ReportEntityConfiguration : BaseEntityConfiguration<StoredReport, I
 {
     public override void ConfigureEntity(EntityTypeBuilder<StoredReport> builder)
     {
-        builder.ToTable("reports");
+        builder.ToTable("Report");
 
         builder.Property(x => x.Report).HasColumnName("Json").HasJsonConversion(ReportJson.Options).IsRequired();
         builder.Property(x => x.Markdown).IsRequired();
 
         // The report's key is its investigation's id (one report per investigation).
         builder.HasOne<Investigation>().WithOne().HasForeignKey<StoredReport>(x => x.Id).OnDelete(DeleteBehavior.Cascade)
-            .HasConstraintName("FK_reports_investigations");
+            .HasConstraintName("FK_Report_Investigation_Id");
     }
 }

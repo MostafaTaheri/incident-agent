@@ -9,7 +9,7 @@ public class ToolAuditEntityConfiguration : BaseEntityConfiguration<ToolAuditEnt
 {
     public override void ConfigureEntity(EntityTypeBuilder<ToolAuditEntry> builder)
     {
-        builder.ToTable("tool_calls");
+        builder.ToTable("ToolCall");
 
         builder.Property(x => x.Id).ValueGeneratedOnAdd();
         builder.Property(x => x.CallId).HasMaxLength(200).IsRequired();
@@ -18,8 +18,8 @@ public class ToolAuditEntityConfiguration : BaseEntityConfiguration<ToolAuditEnt
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(x => x.Reason).HasMaxLength(1000);
 
-        builder.HasIndex(x => x.InvestigationId).HasDatabaseName("IX_tool_calls_InvestigationId");
+        builder.HasIndex(x => x.InvestigationId).HasDatabaseName("IX_ToolCall_InvestigationId");
         builder.HasOne<Investigation>().WithMany().HasForeignKey(x => x.InvestigationId).OnDelete(DeleteBehavior.Cascade)
-            .HasConstraintName("FK_tool_calls_investigations");
+            .HasConstraintName("FK_ToolCall_Investigation_InvestigationId");
     }
 }
