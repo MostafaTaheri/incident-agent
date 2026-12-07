@@ -14,7 +14,7 @@ public class HypothesisEntityConfiguration : BaseEntityConfiguration<Hypothesis,
 
     public override void ConfigureEntity(EntityTypeBuilder<Hypothesis> builder)
     {
-        builder.ToTable("hypotheses");
+        builder.ToTable("Hypothesis");
 
         builder.Property(x => x.Id).HasMaxLength(32);
         builder.Property(x => x.Description).IsRequired();
@@ -30,6 +30,6 @@ public class HypothesisEntityConfiguration : BaseEntityConfiguration<Hypothesis,
         builder.Property<List<string>>("_missing").HasColumnName("MissingJson").HasJsonConversion().IsRequired();
 
         builder.HasOne<Investigation>().WithMany().HasForeignKey(x => x.InvestigationId).OnDelete(DeleteBehavior.Cascade)
-            .HasConstraintName("FK_hypotheses_investigations");
+            .HasConstraintName("FK_Hypothesis_Investigation_InvestigationId");
     }
 }

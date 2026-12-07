@@ -133,9 +133,9 @@ namespace IncidentInvestigator.Infrastructure.DataAccess.Migrations
 
                     b.HasIndex("InvestigationId", "DedupKey")
                         .IsUnique()
-                        .HasDatabaseName("IX_evidence_InvestigationId_DedupKey");
+                        .HasDatabaseName("IX_Evidence_InvestigationId_DedupKey");
 
-                    b.ToTable("evidence", "investigator");
+                    b.ToTable("Evidence", "investigator");
                 });
 
             modelBuilder.Entity("IncidentInvestigator.Domain.Hypotheses.Hypothesis", b =>
@@ -235,7 +235,7 @@ namespace IncidentInvestigator.Infrastructure.DataAccess.Migrations
 
                     b.HasKey("InvestigationId", "Id");
 
-                    b.ToTable("hypotheses", "investigator");
+                    b.ToTable("Hypothesis", "investigator");
                 });
 
             modelBuilder.Entity("IncidentInvestigator.Domain.Investigations.Investigation", b =>
@@ -341,13 +341,13 @@ namespace IncidentInvestigator.Infrastructure.DataAccess.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CompletedAt")
-                        .HasDatabaseName("IX_investigations_CompletedAt");
+                        .HasDatabaseName("IX_Investigation_CompletedAt");
 
                     b.HasIndex("IdempotencyKey")
                         .IsUnique()
-                        .HasDatabaseName("IX_investigations_IdempotencyKey");
+                        .HasDatabaseName("IX_Investigation_IdempotencyKey");
 
-                    b.ToTable("investigations", "investigator");
+                    b.ToTable("Investigation", "investigator");
                 });
 
             modelBuilder.Entity("IncidentInvestigator.Domain.Reports.StoredReport", b =>
@@ -423,7 +423,7 @@ namespace IncidentInvestigator.Infrastructure.DataAccess.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("reports", "investigator");
+                    b.ToTable("Report", "investigator");
                 });
 
             modelBuilder.Entity("IncidentInvestigator.Domain.ToolAudits.ToolAuditEntry", b =>
@@ -527,9 +527,9 @@ namespace IncidentInvestigator.Infrastructure.DataAccess.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("InvestigationId")
-                        .HasDatabaseName("IX_tool_calls_InvestigationId");
+                        .HasDatabaseName("IX_ToolCall_InvestigationId");
 
-                    b.ToTable("tool_calls", "investigator");
+                    b.ToTable("ToolCall", "investigator");
                 });
 
             modelBuilder.Entity("IncidentInvestigator.Domain.Evidence.Evidence", b =>
@@ -539,7 +539,7 @@ namespace IncidentInvestigator.Infrastructure.DataAccess.Migrations
                         .HasForeignKey("InvestigationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("FK_evidence_investigations");
+                        .HasConstraintName("FK_Evidence_Investigation_InvestigationId");
                 });
 
             modelBuilder.Entity("IncidentInvestigator.Domain.Hypotheses.Hypothesis", b =>
@@ -549,7 +549,7 @@ namespace IncidentInvestigator.Infrastructure.DataAccess.Migrations
                         .HasForeignKey("InvestigationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("FK_hypotheses_investigations");
+                        .HasConstraintName("FK_Hypothesis_Investigation_InvestigationId");
                 });
 
             modelBuilder.Entity("IncidentInvestigator.Domain.Reports.StoredReport", b =>
@@ -559,7 +559,7 @@ namespace IncidentInvestigator.Infrastructure.DataAccess.Migrations
                         .HasForeignKey("IncidentInvestigator.Domain.Reports.StoredReport", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("FK_reports_investigations");
+                        .HasConstraintName("FK_Report_Investigation_Id");
                 });
 
             modelBuilder.Entity("IncidentInvestigator.Domain.ToolAudits.ToolAuditEntry", b =>
@@ -569,7 +569,7 @@ namespace IncidentInvestigator.Infrastructure.DataAccess.Migrations
                         .HasForeignKey("InvestigationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
-                        .HasConstraintName("FK_tool_calls_investigations");
+                        .HasConstraintName("FK_ToolCall_Investigation_InvestigationId");
                 });
 #pragma warning restore 612, 618
         }

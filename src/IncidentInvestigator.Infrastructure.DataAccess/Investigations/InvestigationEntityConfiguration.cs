@@ -12,7 +12,7 @@ public class InvestigationEntityConfiguration : BaseEntityConfiguration<Investig
 {
     public override void ConfigureEntity(EntityTypeBuilder<Investigation> builder)
     {
-        builder.ToTable("investigations");
+        builder.ToTable("Investigation");
 
         builder.Property(x => x.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(x => x.IdempotencyKey).HasMaxLength(200);
@@ -24,7 +24,7 @@ public class InvestigationEntityConfiguration : BaseEntityConfiguration<Investig
         builder.Property(x => x.Scope).HasColumnName("ScopeJson").HasJsonConversion().IsRequired();
         builder.Property(x => x.Statistics).HasColumnName("StatisticsJson").HasJsonConversion().IsRequired();
 
-        builder.HasIndex(x => x.IdempotencyKey).IsUnique().HasDatabaseName("IX_investigations_IdempotencyKey");
-        builder.HasIndex(x => x.CompletedAt).HasDatabaseName("IX_investigations_CompletedAt");
+        builder.HasIndex(x => x.IdempotencyKey).IsUnique().HasDatabaseName("IX_Investigation_IdempotencyKey");
+        builder.HasIndex(x => x.CompletedAt).HasDatabaseName("IX_Investigation_CompletedAt");
     }
 }

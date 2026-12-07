@@ -10,7 +10,7 @@ public class EvidenceEntityConfiguration : BaseEntityConfiguration<DomainEvidenc
 {
     public override void ConfigureEntity(EntityTypeBuilder<DomainEvidence> builder)
     {
-        builder.ToTable("evidence");
+        builder.ToTable("Evidence");
 
         builder.Property(x => x.Id).HasMaxLength(32);
         builder.Property(x => x.DedupKey).HasMaxLength(64).IsRequired();
@@ -21,8 +21,8 @@ public class EvidenceEntityConfiguration : BaseEntityConfiguration<DomainEvidenc
         builder.Property(x => x.SourceReference).HasMaxLength(2000);
         builder.Property(x => x.CorrelationId).HasMaxLength(200);
 
-        builder.HasIndex(x => new { x.InvestigationId, x.DedupKey }).IsUnique().HasDatabaseName("IX_evidence_InvestigationId_DedupKey");
+        builder.HasIndex(x => new { x.InvestigationId, x.DedupKey }).IsUnique().HasDatabaseName("IX_Evidence_InvestigationId_DedupKey");
         builder.HasOne<Investigation>().WithMany().HasForeignKey(x => x.InvestigationId).OnDelete(DeleteBehavior.Cascade)
-            .HasConstraintName("FK_evidence_investigations");
+            .HasConstraintName("FK_Evidence_Investigation_InvestigationId");
     }
 }
