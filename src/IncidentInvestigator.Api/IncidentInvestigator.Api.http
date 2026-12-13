@@ -1,0 +1,211 @@
+# Incident Investigator API: every endpoint, for the VS Code "REST Client" extension (humao.rest-client).
+# Start the API first (see docs/usage-guide.md), then send the requests from top to bottom.
+#
+# In Development with no keys configured, the API ignores X-Api-Key and treats every caller as an Investigator.
+# The two keys below are local placeholders. Do not put real keys in this file.
+
+@host = https://localhost:5001
+@base = {{host}}/api/v1/investigations
+@investigatorKey = local-investigator-key
+@readerKey = local-reader-key
+@unknownId = 00000000-0000-0000-0000-000000000000
+
+
+### ─── Health and API description ───────────────────────────────
+
+### Basic health (200)
+GET {{host}}/health
+
+### Liveness (200)
+GET {{host}}/health/live
+
+### Readiness (200)
+GET {{host}}/health/ready
+
+### OpenAPI document (Development only). The interactive UI is at {{host}}/scalar
+GET {{host}}/openapi/v1.json
+
+
+### ─── Investigate: checkout-service returns HTTP 500 ───────────
+
+### 1. Create (202 Accepted). Every request in this section uses the id returned here.
+# @name create
+POST {{base}}
+Content-Type: application/json
+X-Api-Key: {{investigatorKey}}
+Idempotency-Key: checkout-2026-01-15
+
+{
+  "title": "Checkout failures after release",
+  "description": "Customers get HTTP 500 when submitting orders",
+  "severity": "High",
+  "serviceName": "checkout-service",
+  "environment": "production",
+  "incidentStart": "2026-01-15T11:00:00Z",
+  "from": "2026-01-15T10:00:00Z",
+  "to": "2026-01-15T11:30:00Z"
+}
+
+### 2. Send the same Idempotency-Key again (200 OK, same id, nothing new is started)
+POST {{base}}
+Content-Type: application/json
+X-Api-Key: {{investigatorKey}}
+Idempotency-Key: checkout-2026-01-15
+
+{
+  "title": "Checkout failures after release",
+  "severity": "High",
+  "serviceName": "checkout-service",
+  "environment": "production"
+}
+
+### 3. Report while the investigation is still running (409 Conflict-InvestigationNotFinished)
+GET {{base}}/{{create.response.body.$.data.id}}/report
+X-Api-Key: {{readerKey}}
+
+### 4. Status. Repeat until "isTerminal": true
+GET {{base}}/{{create.response.body.$.data.id}}
+X-Api-Key: {{readerKey}}
+
+### 5. Evidence collected so far
+GET {{base}}/{{create.response.body.$.data.id}}/evidence
+X-Api-Key: {{readerKey}}
+
+### 6. Hypotheses
+GET {{base}}/{{create.response.body.$.data.id}}/hypotheses
+X-Api-Key: {{readerKey}}
+
+### 7. Report as JSON (only after "isTerminal": true)
+GET {{base}}/{{create.response.body.$.data.id}}/report
+X-Api-Key: {{readerKey}}
+
+### 8. Report as Markdown, by query string
+GET {{base}}/{{create.response.body.$.data.id}}/report?format=markdown
+X-Api-Key: {{readerKey}}
+
+### 9. Report as Markdown, by Accept header
+GET {{base}}/{{create.response.body.$.data.id}}/report
+Accept: text/markdown
+X-Api-Key: {{readerKey}}
+
+
+### ─── Cancel ───────────────────────────────────────────────────
+
+### 1. Start a second investigation, only to cancel it (202)
+# @name toCancel
+POST {{base}}
+Content-Type: application/json
+X-Api-Key: {{investigatorKey}}
+
+{
+  "title": "Latency spike, false alarm",
+  "severity": "Low",
+  "serviceName": "checkout-service",
+  "environment": "production",
+  "relatedServices": ["payments-api"],
+  "incidentStart": "2026-01-15T11:00:00Z",
+  "from": "2026-01-15T10:00:00Z",
+  "to": "2026-01-15T11:30:00Z"
+}
+
+### 2. Cancel it (202 Accepted). Send straight after step 1, before it finishes.
+POST {{base}}/{{toCancel.response.body.$.data.id}}/cancel
+X-Api-Key: {{investigatorKey}}
+
+### 3. Confirm ("status": "Cancelled")
+GET {{base}}/{{toCancel.response.body.$.data.id}}
+X-Api-Key: {{readerKey}}
+
+### 4. Cancel again (409 Conflict-InvestigationAlreadyFinished)
+POST {{base}}/{{toCancel.response.body.$.data.id}}/cancel
+X-Api-Key: {{investigatorKey}}
+
+
+### ─── Versioning ───────────────────────────────────────────────
+
+### The version is part of the URL; the response lists supported versions in api-supported-versions
+GET {{base}}/{{create.response.body.$.data.id}}
+X-Api-Version: 1.0
+X-Api-Key: {{readerKey}}
+
+
+### ─── Errors ───────────────────────────────────────────────────
+
+### Missing required fields (400, one error; "details" lists every problem)
+POST {{base}}
+Content-Type: application/json
+X-Api-Key: {{investigatorKey}}
+
+{}
+
+### Environment not allowed, and time range ends before it starts (400)
+POST {{base}}
+Content-Type: application/json
+X-Api-Key: {{investigatorKey}}
+
+{
+  "title": "Bad request",
+  "serviceName": "checkout-service",
+  "environment": "moon",
+  "from": "2026-01-15T11:00:00Z",
+  "to": "2026-01-15T10:00:00Z"
+}
+
+### Time range longer than 24 hours (400)
+POST {{base}}
+Content-Type: application/json
+X-Api-Key: {{investigatorKey}}
+
+{
+  "title": "Range too long",
+  "serviceName": "checkout-service",
+  "environment": "production",
+  "from": "2026-01-13T00:00:00Z",
+  "to": "2026-01-15T00:00:00Z"
+}
+
+### Malformed JSON (400)
+POST {{base}}
+Content-Type: application/json
+X-Api-Key: {{investigatorKey}}
+
+{ "title":
+
+### Unknown id (404)
+GET {{base}}/{{unknownId}}
+X-Api-Key: {{readerKey}}
+
+### Unknown id, evidence (404)
+GET {{base}}/{{unknownId}}/evidence
+X-Api-Key: {{readerKey}}
+
+### Unknown id, hypotheses (404)
+GET {{base}}/{{unknownId}}/hypotheses
+X-Api-Key: {{readerKey}}
+
+### Unknown id, report (404)
+GET {{base}}/{{unknownId}}/report
+X-Api-Key: {{readerKey}}
+
+### Unknown id, cancel (404)
+POST {{base}}/{{unknownId}}/cancel
+X-Api-Key: {{investigatorKey}}
+
+
+### ─── Authentication ───────────────────────────────────────────
+# These two need keys to be configured (see "API keys" in docs/usage-guide.md).
+# Without configured keys they return 404 and 202 instead.
+
+### No key (401)
+GET {{base}}/{{unknownId}}
+
+### Reader tries to create (403)
+POST {{base}}
+Content-Type: application/json
+X-Api-Key: {{readerKey}}
+
+{
+  "title": "Not allowed",
+  "serviceName": "checkout-service",
+  "environment": "production"
+}
