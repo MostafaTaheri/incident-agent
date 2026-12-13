@@ -41,6 +41,8 @@ Read-only tools only; allow-listed tools; service/environment/time-range checked
 
 ## Run it
 
+For a walkthrough with a real example, see the [usage guide](docs/usage-guide.md). Every endpoint is ready to send from [api.http](api.http).
+
 ```bash
 dotnet build && dotnet test            # no network, Docker optional (PostgreSQL tests skip without it)
 
