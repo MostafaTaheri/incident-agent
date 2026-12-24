@@ -25,6 +25,18 @@ tests/
 
 Dependency rules (enforced by ArchTests, same shape as EmployerManagement): Domain and Domain.Messages → nothing; Application → Domain; Harness → Application, Domain, Domain.Messages (it owns the tool catalog); Infrastructure.* → the Domain layer only; Composition → everything below; Api → Composition only.
 
+### The five harness subsystems
+
+The harness implements the five subsystems of an agent harness — **instructions, tools, environment, state, feedback** — each with clear responsibilities and evaluation criteria. The full description lives in [docs/harness-subsystems.md](docs/harness-subsystems.md).
+
+| Subsystem | Responsibility | Where |
+|---|---|---|
+| Instructions | What the model is told: versioned prompts + function declarations | `Harness/Prompts/*.md`, `PromptCatalog`, `AgentFunctions` |
+| Tools | What the model may do: catalog, registry, 10-stage execution pipeline | `Harness/Tools`, `Harness/ToolExecution`, `Application/Abstractions/Tools.cs` |
+| Environment | The read-only world observed: simulated + real sources, scope limits | `Infrastructure.External`, `InvestigationExecutionPolicy` scope guardrails |
+| State | What the agent remembers: messages, evidence ledger, budget, lifecycle | `Harness/ContextManagement`, Domain lifecycle, `ExecutionBudget` |
+| Feedback | What corrects and scores the agent: validation, confidence, correlation, audit, telemetry, evaluations | `Harness/Reasoning`, `Harness/Guardrails`, `HarnessTelemetry`, `tests/…Evaluations` |
+
 ### How an investigation runs
 
 1. `POST /api/v1/investigations` validates and stores the request and queues it (idempotent with `Idempotency-Key`).
